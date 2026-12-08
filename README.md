@@ -23,7 +23,6 @@ Open `cloud-posture-demo.html` in a browser. It runs locally without an install,
 - [Annotated wireframes](wireframes.pdf)
 - [One-page product write-up](product-writeup.pdf)
 - [Figma wireframes](https://www.figma.com/design/f6zmS19Z4WJbS5AYZhMFX4/Untitled?node-id=0-1)
-- [Figma source files](figma/)
 
 The overview takes the analyst from 24 open findings to two critical production findings. The findings screen keeps the applied filters visible. The detail screen shows what the scan observed, why the exposure matters and who owns the resource. The two findings share a severity label, so the analyst uses context about the resource to make the decision. All figures and cloud resources are fictional.
 
