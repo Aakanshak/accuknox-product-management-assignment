@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Posture Dashboard</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--white:#fff;--ink:#17253c;--muted:#53647c;--line:#dce3ed;--blue:#2948ac;--tint:#edf1ff;--red:#9a3242;--rose:#fceef0;--amber:#795113;--cream:#fff3d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--white);border-bottom:1px solid var(--line)}
+.bar,main{max-width:1200px;margin:auto;padding:0 28px}
+.bar{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{font-weight:750;color:var(--ink)}
+nav{display:flex;gap:8px}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #6483ff;outline-offset:3px}
+nav button,.link{color:var(--blue);background:none;border:0;border-radius:7px;padding:8px 10px;font-weight:650}
+.link:hover{text-decoration:underline}
+nav button[aria-current=page],nav button:hover{background:var(--tint)}
+main{padding-top:42px;padding-bottom:50px}
+[hidden]{display:none!important}
+h1{font-size:clamp(1.8rem,5vw,2.55rem);line-height:1.16;letter-spacing:-.035em;margin:0 0 10px}
+h2{font-size:1.15rem;margin:0 0 10px}
+p{margin:0 0 12px}
+.muted,small{color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0}
+.card,.panel{border:1px solid var(--line);border-radius:12px;background:var(--white);padding:20px}
+.card strong{display:block;font-size:2rem;line-height:1.15;margin:0 0 8px}
+.card .label{display:block;font-weight:700}
+.card.critical{background:var(--rose);color:var(--red)}
+.card.high{background:var(--cream);color:var(--amber)}
+.callout{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:22px;margin:0 0 24px;border-radius:12px;background:var(--tint)}
+.callout h2,.callout p{margin:0}
+.primary{border:1px solid var(--blue);background:var(--blue);color:var(--white);border-radius:8px;padding:10px 14px;font-weight:700}
+.primary:hover{background:#213989}
+.list-scroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--white)}
+table{width:100%;border-collapse:collapse;text-align:left}
+.findings-table{min-width:780px}
+th,td{padding:12px 16px;border-bottom:1px solid var(--line)}
+th{background:#edf1f7;font-size:.85rem}
+tbody tr:last-child td{border-bottom:0}
+td small{display:block}
+.badge{padding:3px 8px;border-radius:5px;background:var(--tint);font-size:.82rem;font-weight:700;white-space:nowrap}
+.badge.critical{background:var(--rose);color:var(--red)}
+.badge.high,.badge.delayed{background:var(--cream);color:var(--amber)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(7rem,1fr)) auto;gap:12px;align-items:end;margin:24px 0 18px}
+label{display:grid;gap:4px;font-size:.875rem;font-weight:700}
+select{width:100%;padding:9px 8px;border:1px solid #aebbd0;background:var(--white);border-radius:7px;font-weight:500}
+.list-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:.92rem}
+.detail-layout{display:grid;grid-template-columns:3fr 2fr;gap:18px;margin:20px 0}
+.detail-layout h2:not(:first-child){margin-top:22px}
+.back{margin:0 0 14px;padding-left:0}
+ol{padding-left:22px}
+li{margin:0 0 8px}
+footer{border-top:1px solid var(--line);margin-top:35px;padding-top:14px}
+@media(max-width:780px){.bar,main{padding-left:16px;padding-right:16px}.metrics,.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-layout{grid-template-columns:1fr}.callout{align-items:flex-start;flex-direction:column}}
+@media(max-width:400px){.card,.panel{padding:13px}th,td{padding:10px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <span class="brand">Cloud Posture</span>
+  <nav aria-label="Dashboard"><button id="nav-overview" type="button">Overview</button><button id="nav-findings" type="button">Findings</button></nav>
+</div></header>
+<main>
+<section id="overview" aria-labelledby="overview-title">
+  <h1 id="overview-title" tabindex="-1">Cloud posture overview</h1>
+  <p class="muted">Review open misconfigurations across your cloud accounts.</p>
+  <div class="metrics" id="metrics"></div>
+  <div class="callout">
+    <div><h2>Start with production</h2><p id="production-summary"></p></div>
+    <button class="primary" id="production-shortcut" type="button">View critical in production</button>
+  </div>
+  <h2>Scan coverage</h2>
+  <p class="muted">Counts reflect the latest available scans. A delayed scan may leave gaps.</p>
+  <div class="list-scroll">
+    <table aria-label="Cloud account scan coverage">
+      <thead><tr><th scope="col">Account</th><th scope="col">Provider</th><th scope="col">Environment</th><th scope="col">Last scan</th><th scope="col">Status</th></tr></thead>
+      <tbody id="accounts"></tbody>
+    </table>
+  </div>
+</section>
+<section id="findings" aria-labelledby="findings-title" hidden>
+  <h1 id="findings-title" tabindex="-1">Misconfiguration findings</h1>
+  <p class="muted">Narrow the list by severity, environment, provider or account.</p>
+  <div class="filters" id="filters">
+    <label>Severity<select id="severity"></select></label>
+    <label>Environment<select id="environment"></select></label>
+    <label>Provider<select id="provider"></select></label>
+    <label>Account<select id="account"></select></label>
+    <button id="clear-filters" class="link" type="button">Clear filters</button>
+  </div>
+  <div class="list-meta muted">
+    <p id="result-count" role="status"></p>
+    <p>Sorted by severity, then newest observed</p>
+  </div>
+  <p id="empty" class="card" hidden>No findings match these filters. Change or clear a filter to see more results.</p>
+  <div id="findings-table" class="list-scroll">
+    <table class="findings-table" aria-label="Misconfiguration findings">
+      <thead><tr><th scope="col">Finding / resource</th><th scope="col">Provider</th><th scope="col">Account</th><th scope="col">Severity</th><th scope="col">Last observed</th><th scope="col">Action</th></tr></thead>
+      <tbody id="finding-rows"></tbody>
+    </table>
+  </div>
+</section>
+<section id="detail" aria-labelledby="detail-title" hidden>
+  <button id="back" class="link back" type="button">← Back to filtered findings</button>
+  <h1 id="detail-title" tabindex="-1"></h1>
+  <p class="muted" id="detail-location"></p>
+  <p id="detail-tags"></p>
+  <div class="detail-layout">
+    <article class="panel">
+      <h2>What the scan found</h2><p id="evidence"></p><p id="last-observed" class="muted"></p>
+      <h2>Why it matters</h2><p id="impact"></p>
+    </article>
+    <aside class="panel">
+      <h2>Recommended next steps</h2><ol id="next-steps"></ol>
+      <h2>Resource owner</h2><p id="owner"></p>
+    </aside>
+  </div>
+</section>
+<footer><small>AccuKnox Product Management Trainee design exercise · Fictional data</small></footer>
+</main>
+<script>
+'use strict';
+
+const accounts = [
+  {name:'payments-prod', provider:'AWS', environment:'Production', scan:8, owner:'Payments Cloud Team'},
+  {name:'payments-test', provider:'AWS', environment:'Testing', scan:23, owner:'Payments Cloud Team'},
+  {name:'commerce-prod', provider:'Azure', environment:'Production', scan:14, owner:'Commerce Platform Team'},
+  {name:'commerce-stage', provider:'Azure', environment:'Staging', scan:35, owner:'Commerce Platform Team'},
+  {name:'analytics-prod', provider:'Google Cloud', environment:'Production', scan:29, owner:'Analytics Cloud Team'},
+  {name:'analytics-test', provider:'Google Cloud', environment:'Testing', scan:1500, owner:'Analytics Cloud Team'}
+];
+
+const rules = {
+  bucket: ['Public access on storage bucket','Effective access permits public reads of objects in this bucket.','Anyone could read the objects covered by this access.'],
+  container: ['Public access on storage container','Anonymous read access is enabled for this container.','Files covered by this access could be read without signing in.'],
+  network: ['Broad network access','A network rule allows access beyond the approved ranges.','The service could be reached from networks outside its expected scope.'],
+  logging: ['Audit logging disabled','Audit logging is disabled for the resource.','The team could have fewer records available during an investigation.'],
+  encryption: ['Storage encryption setting missing','The expected storage encryption setting was not detected.','The owner should verify that stored data meets the team’s protection requirements.'],
+  policy: ['Access policy is broader than expected','The resource policy allows access outside its approved group.','More identities than expected may be able to access the resource.']
+};
+
+const fixture = [
+  [0,'bucket','customer-exports-demo','Critical',8,'The production bucket is tagged for customer exports. Confirm whether it contains sensitive data and whether public access is expected.'],
+  [2,'container','app-assets-demo','Critical',14,'This container appears to serve application assets. Ask the owner whether public access is intended and what files are exposed.'],
+  [1,'network','test-admin-gateway','Critical',23],
+  [0,'network','payments-service','High',8],[0,'logging','payments-audit','High',8],
+  [1,'bucket','integration-fixtures','High',23],[2,'policy','commerce-reports','High',14],
+  [3,'network','commerce-preview','High',35],[4,'bucket','shared-datasets','High',29],
+  [4,'encryption','analytics-archive','High',29],[5,'policy','research-sandbox','High',1500],
+  [0,'policy','billing-reports','Medium',8],[1,'logging','payments-ci','Medium',23],
+  [1,'encryption','payments-fixtures','Low',23],[2,'logging','checkout-traces','Medium',14],
+  [3,'container','preview-assets','Medium',35],[3,'encryption','preview-backups','Low',35],
+  [3,'logging','preview-jobs','Low',35],[4,'logging','analytics-events','Medium',29],
+  [4,'network','analytics-ingest','Medium',29],[5,'bucket','test-output','Medium',1500],
+  [5,'encryption','test-archive','Low',1500],[5,'logging','research-logs','Low',1500],
+  [2,'encryption','commerce-backups','Low',14]
+];
+
+const findings = fixture.map(([index,rule,resource,severity,minutes,impact],i) => {
+  const [title,evidence,defaultImpact] = rules[rule];
+  return {...accounts[index],rule,resource,severity,minutes,title,evidence,impact:impact || defaultImpact,id:i};
+});
+const severityOrder = ['Critical','High','Medium','Low'];
+const delayedAfterMinutes = 24 * 60;
+const byId = id => document.getElementById(id);
+const filters = {
+  severity:byId('severity'), environment:byId('environment'),
+  provider:byId('provider'), name:byId('account')
+};
+const selected = Object.keys(filters);
+let lastOpened = null;
+
+function badge(label, style = '') {
+  return '<span class="badge ' + style + '">' + label + '</span>';
+}
+function age(minutes) {
+  return minutes >= 60 ? Math.floor(minutes / 60) + ' hr ago' : minutes + ' min ago';
+}
+function show(view, focus = true) {
+  for (const name of ['overview','findings','detail']) byId(name).hidden = name !== view;
+  byId('nav-overview').toggleAttribute('aria-current',view === 'overview');
+  byId('nav-findings').toggleAttribute('aria-current',view !== 'overview');
+  byId(view === 'overview' ? 'nav-overview' : 'nav-findings').setAttribute('aria-current','page');
+  if (focus) byId(view + '-title').focus();
+}
+function setOptions(select, values) {
+  select.add(new Option('All',''));
+  for (const value of values) select.add(new Option(value,value));
+}
+function clearFilters() {
+  for (const select of Object.values(filters)) select.value = '';
+}
+function renderOverview() {
+  const cards = [
+    [findings.length,'Open findings','Across six accounts',''],
+    [findings.filter(f => f.severity === 'Critical').length,'Critical','Across all environments','critical'],
+    [findings.filter(f => f.severity === 'High').length,'High','Across all environments','high'],
+    [accounts.length,'Cloud accounts','2 AWS · 2 Azure · 2 Google Cloud','']
+  ];
+  byId('metrics').innerHTML = cards.map(([number,label,caption,style]) =>
+    '<div class="card ' + style + '"><strong>' + number + '</strong><span class="label">' + label + '</span><small>' + caption + '</small></div>'
+  ).join('');
+  const urgent = findings.filter(f => f.severity === 'Critical' && f.environment === 'Production');
+  byId('production-summary').textContent = urgent.length + ' critical findings across ' + new Set(urgent.map(f => f.name)).size + ' production accounts.';
+  byId('accounts').innerHTML = accounts.map(a =>
+    '<tr><td>' + a.name + '</td><td>' + a.provider + '</td><td>' + a.environment + '</td><td>' + age(a.scan) +
+    '</td><td>' + (a.scan > delayedAfterMinutes ? badge('Delayed','delayed') : badge('Current')) + '</td></tr>'
+  ).join('');
+}
+function renderFindings() {
+  const matching = findings.filter(f => selected.every(field => !filters[field].value || f[field] === filters[field].value))
+    .sort((a,b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity) || a.minutes - b.minutes);
+  byId('result-count').textContent = matching.length === 1 ? '1 open finding' : matching.length + ' open findings';
+  byId('empty').hidden = matching.length > 0;
+  byId('findings-table').hidden = matching.length === 0;
+  byId('finding-rows').innerHTML = matching.map(f =>
+    '<tr><td><strong>' + f.title + '</strong><small>' + f.resource + '</small></td><td>' + f.provider + '</td><td>' + f.name + '</td><td>' +
+    badge(f.severity,f.severity.toLowerCase()) + '</td><td>' + age(f.minutes) + '</td><td><button class="link" type="button" data-finding="' + f.id +
+    '" aria-label="View finding for ' + f.resource + '">View finding</button></td></tr>'
+  ).join('');
+}
+function openFinding(id) {
+  const f = findings[id];
+  lastOpened = f.id;
+  byId('detail-title').textContent = f.title;
+  byId('detail-location').textContent = [f.provider,f.name,f.resource].join(' / ');
+  byId('detail-tags').innerHTML = [badge(f.severity,f.severity.toLowerCase()),badge(f.environment),badge('Open')].join(' ');
+  byId('evidence').textContent = f.evidence;
+  byId('last-observed').textContent = 'Last observed ' + age(f.minutes);
+  byId('impact').textContent = f.impact;
+  byId('owner').textContent = f.owner;
+  const firstStep = ['bucket','container'].includes(f.rule) ? 'Confirm whether public access is intended.' : 'Confirm the expected setting with the resource owner.';
+  byId('next-steps').innerHTML = '<li>' + firstStep + '</li><li>Coordinate any change through the approved process.</li><li>Use the next scan to check the outcome.</li>';
+  show('detail');
+}
+
+setOptions(filters.severity,severityOrder);
+setOptions(filters.environment,['Production','Staging','Testing']);
+setOptions(filters.provider,[...new Set(accounts.map(a => a.provider))]);
+setOptions(filters.name,accounts.map(a => a.name));
+for (const select of Object.values(filters)) select.addEventListener('change',renderFindings);
+byId('nav-overview').addEventListener('click',() => show('overview'));
+byId('nav-findings').addEventListener('click',() => show('findings'));
+byId('clear-filters').addEventListener('click',() => { clearFilters(); renderFindings(); });
+byId('production-shortcut').addEventListener('click',() => {
+  clearFilters();
+  filters.severity.value = 'Critical';
+  filters.environment.value = 'Production';
+  renderFindings();
+  show('findings');
+});
+byId('finding-rows').addEventListener('click',event => {
+  const button = event.target.closest('[data-finding]');
+  if (button) openFinding(Number(button.dataset.finding));
+});
+byId('back').addEventListener('click',() => {
+  show('findings',false);
+  document.querySelector('[data-finding="' + lastOpened + '"]').focus();
+});
+renderOverview();
+renderFindings();
+show('overview',false);
+</script>
+</body>
+</html>
